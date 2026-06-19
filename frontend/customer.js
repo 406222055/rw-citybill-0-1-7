@@ -25,12 +25,22 @@ function fmtTime(value) {
   return new Date(value).toLocaleString("zh-CN", { hour12: false });
 }
 
-async function request(url, options = {}) {
+let customerToken = "";
+let currentCustomer = "";
+
+async function apiRequest(url, options = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (customerToken) {
+    headers["X-Customer-Token"] = customerToken;
+  }
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: { ...headers, ...(options.headers || {}) },
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    logout();
+  }
   if (!res.ok) {
     throw new Error(data.error || "请求失败");
   }
@@ -46,21 +56,23 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
-let currentCustomer = "";
-
 async function login(accessCode) {
-  const result = await request("/api/customer/login", {
+  const result = await apiRequest("/api/customer/login", {
     method: "POST",
     body: JSON.stringify({ accessCode }),
   });
+  customerToken = result.token;
   currentCustomer = result.customerName;
+  sessionStorage.setItem("customerToken", customerToken);
   sessionStorage.setItem("customerName", currentCustomer);
   showCustomerContent();
   await loadCustomerData();
 }
 
 function logout() {
+  customerToken = "";
   currentCustomer = "";
+  sessionStorage.removeItem("customerToken");
   sessionStorage.removeItem("customerName");
   document.querySelector("#loginSection").style.display = "";
   document.querySelector("#customerContent").style.display = "none";
@@ -77,9 +89,9 @@ function showCustomerContent() {
 
 async function loadCustomerData() {
   const [overview, orders, appeals] = await Promise.all([
-    request(`/api/customer/overview?customerName=${encodeURIComponent(currentCustomer)}`),
-    request(`/api/customer/orders?customerName=${encodeURIComponent(currentCustomer)}`),
-    request(`/api/customer/appeals?customerName=${encodeURIComponent(currentCustomer)}`),
+    apiRequest("/api/customer/overview"),
+    apiRequest("/api/customer/orders"),
+    apiRequest("/api/customer/appeals"),
   ]);
   renderCustomerStats(overview);
   renderCustomerOrders(orders || [], appeals || []);
@@ -90,12 +102,28 @@ function renderCustomerStats(data) {
   const items = [
     ["订单总数", data.totalOrders],
     ["费用合计", money(data.totalFee)],
+    ["待付金额", money(data.pendingFee ?? (data.totalFee - data.paidFee))],
     ["已付金额", money(data.paidFee)],
-    ["待结算", data.draftOrders],
   ];
-  document.querySelector("#customerStats").innerHTML = items
-    .map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`)
-    .join("");
+  const statusItems = [
+    ["待结算", data.draftOrders],
+    ["待收款", data.settledOrders],
+    ["已收款", data.paidOrders],
+    ["已取消", data.cancelledOrders],
+  ];
+  document.querySelector("#customerStats").innerHTML =
+    items
+      .map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`)
+      .join("") +
+    `<div class="stat-row"><span class="stat-row-title">各状态订单</span>
+     <div class="stat-row-items">
+       ${statusItems
+         .map(
+           ([label, value]) =>
+             `<span class="stat-item"><span class="stat-item-label">${label}</span> <strong>${value}</strong></span>`,
+         )
+         .join("")}
+     </div></div>`;
 }
 
 function renderCustomerOrders(orders, appeals) {
@@ -103,11 +131,16 @@ function renderCustomerOrders(orders, appeals) {
   const activeAppealOrderIds = new Set(
     appeals.filter((a) => a.status === "pending" || a.status === "processing").map((a) => a.orderId)
   );
-  document.querySelector("#cOrderRows").innerHTML = orders
-    .map((order) => {
-      const hasActiveAppeal = activeAppealOrderIds.has(order.id);
-      const canAppeal = !hasActiveAppeal && (order.status === "settled" || order.status === "paid" || order.status === "draft");
-      return `
+  document.querySelector("#cOrderRows").innerHTML =
+    orders.length === 0
+      ? `<tr><td colspan="5" class="message">暂无订单</td></tr>`
+      : orders
+          .map((order) => {
+            const hasActiveAppeal = activeAppealOrderIds.has(order.id);
+            const canAppeal =
+              !hasActiveAppeal &&
+              (order.status === "settled" || order.status === "paid" || order.status === "draft");
+            return `
         <tr>
           <td>
             <strong>${order.orderNo}</strong>
@@ -130,8 +163,8 @@ function renderCustomerOrders(orders, appeals) {
           </td>
         </tr>
       `;
-    })
-    .join("");
+          })
+          .join("");
 }
 
 function renderCustomerAppeals(appeals) {
@@ -177,7 +210,7 @@ async function submitCustomerAppeal() {
   }
   if (!appealOrderId) return;
   try {
-    await request("/api/customer/appeals", {
+    await apiRequest("/api/customer/appeals", {
       method: "POST",
       body: JSON.stringify({ orderId: appealOrderId, reason }),
     });
@@ -202,9 +235,10 @@ document.querySelector("#loginForm").addEventListener("submit", async (e) => {
 
 document.querySelector("#logoutBtn").addEventListener("click", logout);
 
-const savedCustomer = sessionStorage.getItem("customerName");
-if (savedCustomer) {
-  currentCustomer = savedCustomer;
+const savedToken = sessionStorage.getItem("customerToken");
+if (savedToken) {
+  customerToken = savedToken;
+  currentCustomer = sessionStorage.getItem("customerName") || "";
   showCustomerContent();
   loadCustomerData().catch(() => logout());
 }

@@ -125,9 +125,11 @@ type StoreData struct {
 }
 
 type App struct {
-	mu       sync.Mutex
-	dataFile string
-	data     StoreData
+	mu        sync.Mutex
+	dataFile  string
+	data      StoreData
+	sessions  map[string]string
+	sessMu    sync.Mutex
 }
 
 type createOrderRequest struct {
@@ -170,7 +172,7 @@ func main() {
 		dataFile = filepath.Join(".", "data.json")
 	}
 
-	app := &App{dataFile: dataFile}
+	app := &App{dataFile: dataFile, sessions: make(map[string]string)}
 	if err := app.load(); err != nil {
 		log.Fatalf("load data: %v", err)
 	}
@@ -547,7 +549,28 @@ func (a *App) handleCustomerLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "识别码无效")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"customerName": customerName})
+	token := newID("ctok")
+	a.sessMu.Lock()
+	a.sessions[token] = customerName
+	a.sessMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{
+		"token":        token,
+		"customerName": customerName,
+	})
+}
+
+func (a *App) getCustomerFromToken(r *http.Request) string {
+	token := strings.TrimSpace(r.Header.Get("X-Customer-Token"))
+	if token == "" {
+		return ""
+	}
+	a.sessMu.Lock()
+	name, ok := a.sessions[token]
+	a.sessMu.Unlock()
+	if !ok {
+		return ""
+	}
+	return name
 }
 
 func (a *App) handleCustomerOverview(w http.ResponseWriter, r *http.Request) {
@@ -555,9 +578,9 @@ func (a *App) handleCustomerOverview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	customerName := r.URL.Query().Get("customerName")
+	customerName := a.getCustomerFromToken(r)
 	if customerName == "" {
-		writeError(w, http.StatusBadRequest, "缺少客户名称")
+		writeError(w, http.StatusUnauthorized, "请先登录")
 		return
 	}
 	a.mu.Lock()
@@ -592,6 +615,7 @@ func (a *App) handleCustomerOverview(w http.ResponseWriter, r *http.Request) {
 		"cancelledOrders": cancelledOrders,
 		"totalFee":        totalFee,
 		"paidFee":         paidFee,
+		"pendingFee":      totalFee - paidFee,
 	})
 }
 
@@ -600,9 +624,9 @@ func (a *App) handleCustomerOrders(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	customerName := r.URL.Query().Get("customerName")
+	customerName := a.getCustomerFromToken(r)
 	if customerName == "" {
-		writeError(w, http.StatusBadRequest, "缺少客户名称")
+		writeError(w, http.StatusUnauthorized, "请先登录")
 		return
 	}
 	a.mu.Lock()
@@ -620,13 +644,13 @@ func (a *App) handleCustomerOrders(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleCustomerAppeals(w http.ResponseWriter, r *http.Request) {
+	customerName := a.getCustomerFromToken(r)
+	if customerName == "" {
+		writeError(w, http.StatusUnauthorized, "请先登录")
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
-		customerName := r.URL.Query().Get("customerName")
-		if customerName == "" {
-			writeError(w, http.StatusBadRequest, "缺少客户名称")
-			return
-		}
 		a.mu.Lock()
 		result := make([]CustomerAppeal, 0)
 		for _, ap := range a.data.Appeals {
@@ -673,6 +697,11 @@ func (a *App) handleCustomerAppeals(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		order := a.data.Orders[idx]
+		if order.CustomerName != customerName {
+			a.mu.Unlock()
+			writeError(w, http.StatusForbidden, "无权对该订单发起申诉")
+			return
+		}
 		for _, ap := range a.data.Appeals {
 			if ap.OrderID == req.OrderID && (ap.Status == AppealPending || ap.Status == AppealProcessing) {
 				a.mu.Unlock()
