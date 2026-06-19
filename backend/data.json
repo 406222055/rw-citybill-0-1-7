@@ -1,7 +1,7 @@
 {
   "orders": [
     {
-      "id": "ord-8e3b08001f65",
+      "id": "ord-e3a477884703",
       "orderNo": "ORD-20260619-001",
       "customerName": "星河便利店",
       "origin": "成都高新区仓",
@@ -17,10 +17,10 @@
       "urgentFee": 0,
       "totalFee": 12288,
       "status": "draft",
-      "createdAt": "2026-06-19T10:56:46.7691802+08:00"
+      "createdAt": "2026-06-19T11:26:59.5797564+08:00"
     },
     {
-      "id": "ord-ddda35829a20",
+      "id": "ord-5d23231faaca",
       "orderNo": "ORD-20260619-002",
       "customerName": "锦城生鲜",
       "origin": "龙泉分拨中心",
@@ -36,38 +36,38 @@
       "urgentFee": 4281,
       "totalFee": 28065,
       "status": "draft",
-      "createdAt": "2026-06-19T12:26:46.7691802+08:00"
+      "createdAt": "2026-06-19T12:56:59.5797564+08:00"
     }
   ],
   "settlements": [],
   "auditLogs": [
     {
-      "id": "log-cdd049a96c7f",
-      "orderId": "ord-8e3b08001f65",
+      "id": "log-929f4f7577c4",
+      "orderId": "ord-e3a477884703",
       "action": "seed",
       "message": "初始化演示订单",
-      "createdAt": "2026-06-19T10:56:46.7691802+08:00"
+      "createdAt": "2026-06-19T11:26:59.5797564+08:00"
     },
     {
-      "id": "log-0c3a4c239fb1",
-      "orderId": "ord-ddda35829a20",
+      "id": "log-80e2201d2553",
+      "orderId": "ord-5d23231faaca",
       "action": "seed",
       "message": "初始化演示订单",
-      "createdAt": "2026-06-19T12:26:46.7691802+08:00"
+      "createdAt": "2026-06-19T12:56:59.5797564+08:00"
     }
   ],
   "customerAccessCodes": [
     {
-      "id": "cac-f156946b5ffe",
+      "id": "cac-f4c061c52466",
       "customerName": "星河便利店",
-      "accessCode": "9MJCMV9V",
-      "createdAt": "2026-06-19T13:56:46.7691802+08:00"
+      "accessCode": "HTJ6A6J2",
+      "createdAt": "2026-06-19T14:26:59.5797564+08:00"
     },
     {
-      "id": "cac-00b80ba8ccde",
+      "id": "cac-ef1d74b438b6",
       "customerName": "锦城生鲜",
-      "accessCode": "2KAKXAF4",
-      "createdAt": "2026-06-19T13:56:46.7691802+08:00"
+      "accessCode": "43C5NK3W",
+      "createdAt": "2026-06-19T14:26:59.5797564+08:00"
     }
   ],
   "appeals": []

@@ -125,11 +125,13 @@ type StoreData struct {
 }
 
 type App struct {
-	mu        sync.Mutex
-	dataFile  string
-	data      StoreData
-	sessions  map[string]string
-	sessMu    sync.Mutex
+	mu         sync.Mutex
+	dataFile   string
+	data       StoreData
+	sessions   map[string]string
+	sessMu     sync.Mutex
+	adminToken string
+	adminMu    sync.Mutex
 }
 
 type createOrderRequest struct {
@@ -166,6 +168,12 @@ type processAppealRequest struct {
 	InternalRemark string `json:"internalRemark"`
 }
 
+type adminLoginRequest struct {
+	Password string `json:"password"`
+}
+
+const adminPassword = "citybill2026"
+
 func main() {
 	dataFile := os.Getenv("CITY_BILLING_DATA")
 	if dataFile == "" {
@@ -178,14 +186,16 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/overview", app.handleOverview)
-	mux.HandleFunc("/api/orders", app.handleOrders)
-	mux.HandleFunc("/api/orders/", app.handleOrderAction)
-	mux.HandleFunc("/api/settlements", app.handleSettlements)
-	mux.HandleFunc("/api/audit-logs", app.handleAuditLogs)
-	mux.HandleFunc("/api/access-codes", app.handleAccessCodes)
-	mux.HandleFunc("/api/appeals", app.handleAppeals)
-	mux.HandleFunc("/api/appeals/", app.handleAppealAction)
+	mux.HandleFunc("/api/admin/login", app.handleAdminLogin)
+	mux.HandleFunc("/api/admin/check", app.handleAdminCheck)
+	mux.HandleFunc("/api/overview", app.requireAdmin(app.handleOverview))
+	mux.HandleFunc("/api/orders", app.requireAdmin(app.handleOrders))
+	mux.HandleFunc("/api/orders/", app.requireAdmin(app.handleOrderAction))
+	mux.HandleFunc("/api/settlements", app.requireAdmin(app.handleSettlements))
+	mux.HandleFunc("/api/audit-logs", app.requireAdmin(app.handleAuditLogs))
+	mux.HandleFunc("/api/access-codes", app.requireAdmin(app.handleAccessCodes))
+	mux.HandleFunc("/api/appeals", app.requireAdmin(app.handleAppeals))
+	mux.HandleFunc("/api/appeals/", app.requireAdmin(app.handleAppealAction))
 	mux.HandleFunc("/api/customer/login", app.handleCustomerLogin)
 	mux.HandleFunc("/api/customer/overview", app.handleCustomerOverview)
 	mux.HandleFunc("/api/customer/orders", app.handleCustomerOrders)
@@ -961,7 +971,7 @@ func writeError(w http.ResponseWriter, status int, message string) {
 func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, X-Customer-Token")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -969,4 +979,58 @@ func withCORS(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (a *App) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var req adminLoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+		return
+	}
+	if req.Password != adminPassword {
+		writeError(w, http.StatusUnauthorized, "密码错误")
+		return
+	}
+	token := newID("adm")
+	a.adminMu.Lock()
+	a.adminToken = token
+	a.adminMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"token": token})
+}
+
+func (a *App) handleAdminCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !a.isAdminAuthenticated(r) {
+		writeError(w, http.StatusUnauthorized, "未登录")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *App) isAdminAuthenticated(r *http.Request) bool {
+	token := strings.TrimSpace(r.Header.Get("X-Admin-Token"))
+	if token == "" {
+		return false
+	}
+	a.adminMu.Lock()
+	match := a.adminToken == token && a.adminToken != ""
+	a.adminMu.Unlock()
+	return match
+}
+
+func (a *App) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !a.isAdminAuthenticated(r) {
+			writeError(w, http.StatusUnauthorized, "请先登录管理后台")
+			return
+		}
+		next(w, r)
+	}
 }

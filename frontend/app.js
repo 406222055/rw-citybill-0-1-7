@@ -1,4 +1,6 @@
 const api = {
+  adminLogin: "/api/admin/login",
+  adminCheck: "/api/admin/check",
   overview: "/api/overview",
   orders: "/api/orders",
   settlements: "/api/settlements",
@@ -34,16 +36,66 @@ function fmtTime(value) {
   return new Date(value).toLocaleString("zh-CN", { hour12: false });
 }
 
+let adminToken = "";
+
 async function request(url, options = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (adminToken) {
+    headers["X-Admin-Token"] = adminToken;
+  }
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: { ...headers, ...(options.headers || {}) },
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    adminLogout();
+  }
   if (!res.ok) {
     throw new Error(data.error || "请求失败");
   }
   return data;
+}
+
+async function adminLogin(password) {
+  const res = await fetch(api.adminLogin, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || "登录失败");
+  }
+  adminToken = data.token;
+  sessionStorage.setItem("adminToken", adminToken);
+  showAdminApp();
+  await loadAll();
+}
+
+function adminLogout() {
+  adminToken = "";
+  sessionStorage.removeItem("adminToken");
+  document.querySelector("#adminLoginOverlay").style.display = "flex";
+  document.querySelector("#adminApp").style.display = "none";
+  document.querySelector("#adminPasswordInput").value = "";
+}
+
+function showAdminApp() {
+  document.querySelector("#adminLoginOverlay").style.display = "none";
+  document.querySelector("#adminApp").style.display = "";
+}
+
+async function checkAdminSession() {
+  if (!adminToken) return false;
+  try {
+    const res = await fetch(api.adminCheck, {
+      headers: { "X-Admin-Token": adminToken },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function loadAll() {
@@ -251,6 +303,20 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+document.querySelector("#adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const password = document.querySelector("#adminPasswordInput").value;
+  const msg = document.querySelector("#adminLoginMsg");
+  try {
+    await adminLogin(password);
+    msg.textContent = "";
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+});
+
+document.querySelector("#adminLogoutBtn").addEventListener("click", adminLogout);
+
 document.querySelector("#refreshBtn").addEventListener("click", loadAll);
 
 document.querySelector("#orderForm").addEventListener("submit", async (event) => {
@@ -281,6 +347,16 @@ document.querySelector("#orderForm").addEventListener("submit", async (event) =>
   }
 });
 
-loadAll().catch((err) => {
-  document.querySelector("#formMsg").textContent = err.message;
-});
+(async () => {
+  const savedToken = sessionStorage.getItem("adminToken");
+  if (savedToken) {
+    adminToken = savedToken;
+    const valid = await checkAdminSession();
+    if (valid) {
+      showAdminApp();
+      await loadAll();
+      return;
+    }
+  }
+  adminLogout();
+})();

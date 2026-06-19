@@ -77,6 +77,7 @@ function logout() {
   document.querySelector("#loginSection").style.display = "";
   document.querySelector("#customerContent").style.display = "none";
   document.querySelector("#customerNav").style.display = "none";
+  document.querySelector("#logoutBtnSide").style.display = "none";
   document.querySelector("#accessCodeInput").value = "";
 }
 
@@ -84,6 +85,7 @@ function showCustomerContent() {
   document.querySelector("#loginSection").style.display = "none";
   document.querySelector("#customerContent").style.display = "";
   document.querySelector("#customerNav").style.display = "";
+  document.querySelector("#logoutBtnSide").style.display = "";
   document.querySelector("#customerSubtitle").textContent = `欢迎，${currentCustomer}`;
 }
 
@@ -234,6 +236,7 @@ document.querySelector("#loginForm").addEventListener("submit", async (e) => {
 });
 
 document.querySelector("#logoutBtn").addEventListener("click", logout);
+document.querySelector("#logoutBtnSide").addEventListener("click", logout);
 
 const savedToken = sessionStorage.getItem("customerToken");
 if (savedToken) {

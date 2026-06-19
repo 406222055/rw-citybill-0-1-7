@@ -7,7 +7,24 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="app">
+    <div id="adminLoginOverlay" class="modal-overlay">
+      <div class="modal login-card">
+        <div class="panel-head">
+          <h2>管理后台登录</h2>
+          <span>请输入管理密码</span>
+        </div>
+        <form id="adminLoginForm">
+          <label>
+            管理密码
+            <input id="adminPasswordInput" type="password" required placeholder="输入管理密码" />
+          </label>
+          <button type="submit">登录</button>
+          <p id="adminLoginMsg" class="message"></p>
+        </form>
+      </div>
+    </div>
+
+    <div class="app" id="adminApp" style="display:none">
       <aside class="sidebar">
         <div>
           <div class="brand">城配结算台</div>
@@ -32,6 +49,7 @@
             <p>录入订单后自动计费，确认结算单，再登记收款。</p>
           </div>
           <button id="refreshBtn" class="ghost">刷新</button>
+          <button id="adminLogoutBtn" class="ghost">退出管理</button>
         </section>
 
         <section class="stats" id="stats"></section>
