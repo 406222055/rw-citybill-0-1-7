@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"math/big"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -27,44 +28,53 @@ const (
 	StatusCancelled OrderStatus = "cancelled"
 )
 
+type AppealStatus string
+
+const (
+	AppealPending    AppealStatus = "pending"
+	AppealProcessing AppealStatus = "processing"
+	AppealResolved   AppealStatus = "resolved"
+	AppealRejected   AppealStatus = "rejected"
+)
+
 type Order struct {
-	ID             string      `json:"id"`
-	OrderNo        string      `json:"orderNo"`
-	CustomerName   string      `json:"customerName"`
-	Origin         string      `json:"origin"`
-	Destination    string      `json:"destination"`
-	VehicleType    string      `json:"vehicleType"`
-	DistanceKM     float64     `json:"distanceKm"`
-	WeightKG       float64     `json:"weightKg"`
-	Urgent         bool        `json:"urgent"`
-	Remark         string      `json:"remark"`
-	BaseFee        int         `json:"baseFee"`
-	DistanceFee    int         `json:"distanceFee"`
-	WeightFee      int         `json:"weightFee"`
-	UrgentFee      int         `json:"urgentFee"`
-	TotalFee       int         `json:"totalFee"`
-	Status         OrderStatus `json:"status"`
-	SettlementID   string      `json:"settlementId,omitempty"`
-	CreatedAt      time.Time   `json:"createdAt"`
-	SettledAt       *time.Time  `json:"settledAt,omitempty"`
-	PaidAt          *time.Time  `json:"paidAt,omitempty"`
-	CancelledAt     *time.Time  `json:"cancelledAt,omitempty"`
-	PaymentMethod   string      `json:"paymentMethod,omitempty"`
+	ID               string      `json:"id"`
+	OrderNo          string      `json:"orderNo"`
+	CustomerName     string      `json:"customerName"`
+	Origin           string      `json:"origin"`
+	Destination      string      `json:"destination"`
+	VehicleType      string      `json:"vehicleType"`
+	DistanceKM       float64     `json:"distanceKm"`
+	WeightKG         float64     `json:"weightKg"`
+	Urgent           bool        `json:"urgent"`
+	Remark           string      `json:"remark"`
+	BaseFee          int         `json:"baseFee"`
+	DistanceFee      int         `json:"distanceFee"`
+	WeightFee        int         `json:"weightFee"`
+	UrgentFee        int         `json:"urgentFee"`
+	TotalFee         int         `json:"totalFee"`
+	Status           OrderStatus `json:"status"`
+	SettlementID     string      `json:"settlementId,omitempty"`
+	CreatedAt        time.Time   `json:"createdAt"`
+	SettledAt        *time.Time  `json:"settledAt,omitempty"`
+	PaidAt           *time.Time  `json:"paidAt,omitempty"`
+	CancelledAt      *time.Time  `json:"cancelledAt,omitempty"`
+	PaymentMethod    string      `json:"paymentMethod,omitempty"`
 	SettlementRemark string      `json:"settlementRemark,omitempty"`
 }
 
 type Settlement struct {
-	ID            string    `json:"id"`
-	SettlementNo  string    `json:"settlementNo"`
-	OrderID       string    `json:"orderId"`
-	OrderNo       string    `json:"orderNo"`
-	CustomerName  string    `json:"customerName"`
-	ReceivableFee int       `json:"receivableFee"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"createdAt"`
+	ID            string     `json:"id"`
+	SettlementNo  string     `json:"settlementNo"`
+	OrderID       string     `json:"orderId"`
+	OrderNo       string     `json:"orderNo"`
+	CustomerName  string     `json:"customerName"`
+	ReceivableFee int        `json:"receivableFee"`
+	Status        string     `json:"status"`
+	CreatedAt     time.Time  `json:"createdAt"`
 	PaidAt        *time.Time `json:"paidAt,omitempty"`
-	PaymentMethod string    `json:"paymentMethod,omitempty"`
-	Remark        string    `json:"remark,omitempty"`
+	PaymentMethod string     `json:"paymentMethod,omitempty"`
+	Remark        string     `json:"remark,omitempty"`
 }
 
 type AuditLog struct {
@@ -75,10 +85,43 @@ type AuditLog struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+type CustomerAccessCode struct {
+	ID           string    `json:"id"`
+	CustomerName string    `json:"customerName"`
+	AccessCode   string    `json:"accessCode"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type Appeal struct {
+	ID             string       `json:"id"`
+	OrderID        string       `json:"orderId"`
+	OrderNo        string       `json:"orderNo"`
+	CustomerName   string       `json:"customerName"`
+	Reason         string       `json:"reason"`
+	Status         AppealStatus `json:"status"`
+	Conclusion     string       `json:"conclusion,omitempty"`
+	InternalRemark string       `json:"internalRemark,omitempty"`
+	CreatedAt      time.Time    `json:"createdAt"`
+	ResolvedAt     *time.Time   `json:"resolvedAt,omitempty"`
+}
+
+type CustomerAppeal struct {
+	ID           string       `json:"id"`
+	OrderID      string       `json:"orderId"`
+	OrderNo      string       `json:"orderNo"`
+	Reason       string       `json:"reason"`
+	Status       AppealStatus `json:"status"`
+	Conclusion   string       `json:"conclusion,omitempty"`
+	CreatedAt    time.Time    `json:"createdAt"`
+	ResolvedAt   *time.Time   `json:"resolvedAt,omitempty"`
+}
+
 type StoreData struct {
-	Orders      []Order      `json:"orders"`
-	Settlements []Settlement `json:"settlements"`
-	AuditLogs   []AuditLog   `json:"auditLogs"`
+	Orders              []Order              `json:"orders"`
+	Settlements         []Settlement         `json:"settlements"`
+	AuditLogs           []AuditLog           `json:"auditLogs"`
+	CustomerAccessCodes []CustomerAccessCode `json:"customerAccessCodes"`
+	Appeals             []Appeal             `json:"appeals"`
 }
 
 type App struct {
@@ -106,6 +149,21 @@ type payRequest struct {
 	PaymentMethod string `json:"paymentMethod"`
 }
 
+type customerLoginRequest struct {
+	AccessCode string `json:"accessCode"`
+}
+
+type submitAppealRequest struct {
+	OrderID string `json:"orderId"`
+	Reason  string `json:"reason"`
+}
+
+type processAppealRequest struct {
+	Status         string `json:"status"`
+	Conclusion     string `json:"conclusion"`
+	InternalRemark string `json:"internalRemark"`
+}
+
 func main() {
 	dataFile := os.Getenv("CITY_BILLING_DATA")
 	if dataFile == "" {
@@ -123,6 +181,13 @@ func main() {
 	mux.HandleFunc("/api/orders/", app.handleOrderAction)
 	mux.HandleFunc("/api/settlements", app.handleSettlements)
 	mux.HandleFunc("/api/audit-logs", app.handleAuditLogs)
+	mux.HandleFunc("/api/access-codes", app.handleAccessCodes)
+	mux.HandleFunc("/api/appeals", app.handleAppeals)
+	mux.HandleFunc("/api/appeals/", app.handleAppealAction)
+	mux.HandleFunc("/api/customer/login", app.handleCustomerLogin)
+	mux.HandleFunc("/api/customer/overview", app.handleCustomerOverview)
+	mux.HandleFunc("/api/customer/orders", app.handleCustomerOrders)
+	mux.HandleFunc("/api/customer/appeals", app.handleCustomerAppeals)
 
 	exePath, err := os.Executable()
 	if err != nil {
@@ -131,7 +196,7 @@ func main() {
 	frontendDir := filepath.Clean(filepath.Join(filepath.Dir(exePath), "..", "frontend"))
 	mux.Handle("/", http.FileServer(http.Dir(frontendDir)))
 
-	addr := "127.0.0.1:8327"
+	addr := "127.0.0.1:8328"
 	log.Printf("city billing service listening on http://%s", addr)
 	if err := http.ListenAndServe(addr, withCORS(mux)); err != nil {
 		log.Fatal(err)
@@ -150,8 +215,10 @@ func (a *App) load() error {
 				newSeedOrder("ORD-20260619-001", "星河便利店", "成都高新区仓", "天府三街门店", "van", 18.4, 320, false, now.Add(-3*time.Hour)),
 				newSeedOrder("ORD-20260619-002", "锦城生鲜", "龙泉分拨中心", "春熙路前置仓", "truck", 31.2, 860, true, now.Add(-90*time.Minute)),
 			},
-			Settlements: []Settlement{},
-			AuditLogs:   []AuditLog{},
+			Settlements:         []Settlement{},
+			AuditLogs:           []AuditLog{},
+			CustomerAccessCodes: []CustomerAccessCode{},
+			Appeals:             []Appeal{},
 		}
 		for i := range a.data.Orders {
 			a.data.Orders[i].ID = newID("ord")
@@ -162,6 +229,9 @@ func (a *App) load() error {
 				Message:   "初始化演示订单",
 				CreatedAt: a.data.Orders[i].CreatedAt,
 			})
+		}
+		for i := range a.data.Orders {
+			a.ensureAccessCodeLocked(a.data.Orders[i].CustomerName)
 		}
 		return a.saveLocked()
 	}
@@ -254,6 +324,7 @@ func (a *App) handleOrders(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		a.data.Orders = append(a.data.Orders, order)
 		a.appendAuditLocked(order.ID, "create", "创建订单并完成自动计费")
+		a.ensureAccessCodeLocked(order.CustomerName)
 		err = a.saveLocked()
 		a.mu.Unlock()
 		if err != nil {
@@ -432,6 +503,322 @@ func (a *App) handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 		return logs[i].CreatedAt.After(logs[j].CreatedAt)
 	})
 	writeJSON(w, http.StatusOK, logs)
+}
+
+func (a *App) handleAccessCodes(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	a.mu.Lock()
+	codes := append([]CustomerAccessCode(nil), a.data.CustomerAccessCodes...)
+	a.mu.Unlock()
+	sort.Slice(codes, func(i, j int) bool {
+		return codes[i].CreatedAt.After(codes[j].CreatedAt)
+	})
+	writeJSON(w, http.StatusOK, codes)
+}
+
+func (a *App) handleCustomerLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var req customerLoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+		return
+	}
+	code := strings.TrimSpace(req.AccessCode)
+	if code == "" {
+		writeError(w, http.StatusBadRequest, "请输入识别码")
+		return
+	}
+	a.mu.Lock()
+	var customerName string
+	for _, ac := range a.data.CustomerAccessCodes {
+		if ac.AccessCode == code {
+			customerName = ac.CustomerName
+			break
+		}
+	}
+	a.mu.Unlock()
+	if customerName == "" {
+		writeError(w, http.StatusUnauthorized, "识别码无效")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"customerName": customerName})
+}
+
+func (a *App) handleCustomerOverview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	customerName := r.URL.Query().Get("customerName")
+	if customerName == "" {
+		writeError(w, http.StatusBadRequest, "缺少客户名称")
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	var totalOrders, draftOrders, settledOrders, paidOrders, cancelledOrders int
+	var totalFee, paidFee int
+	for _, order := range a.data.Orders {
+		if order.CustomerName != customerName {
+			continue
+		}
+		totalOrders++
+		totalFee += order.TotalFee
+		switch order.Status {
+		case StatusDraft:
+			draftOrders++
+		case StatusSettled:
+			settledOrders++
+		case StatusPaid:
+			paidOrders++
+			paidFee += order.TotalFee
+		case StatusCancelled:
+			cancelledOrders++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"customerName":    customerName,
+		"totalOrders":     totalOrders,
+		"draftOrders":     draftOrders,
+		"settledOrders":   settledOrders,
+		"paidOrders":      paidOrders,
+		"cancelledOrders": cancelledOrders,
+		"totalFee":        totalFee,
+		"paidFee":         paidFee,
+	})
+}
+
+func (a *App) handleCustomerOrders(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	customerName := r.URL.Query().Get("customerName")
+	if customerName == "" {
+		writeError(w, http.StatusBadRequest, "缺少客户名称")
+		return
+	}
+	a.mu.Lock()
+	orders := make([]Order, 0)
+	for _, order := range a.data.Orders {
+		if order.CustomerName == customerName {
+			orders = append(orders, order)
+		}
+	}
+	a.mu.Unlock()
+	sort.Slice(orders, func(i, j int) bool {
+		return orders[i].CreatedAt.After(orders[j].CreatedAt)
+	})
+	writeJSON(w, http.StatusOK, orders)
+}
+
+func (a *App) handleCustomerAppeals(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		customerName := r.URL.Query().Get("customerName")
+		if customerName == "" {
+			writeError(w, http.StatusBadRequest, "缺少客户名称")
+			return
+		}
+		a.mu.Lock()
+		result := make([]CustomerAppeal, 0)
+		for _, ap := range a.data.Appeals {
+			if ap.CustomerName != customerName {
+				continue
+			}
+			result = append(result, CustomerAppeal{
+				ID:         ap.ID,
+				OrderID:    ap.OrderID,
+				OrderNo:    ap.OrderNo,
+				Reason:     ap.Reason,
+				Status:     ap.Status,
+				Conclusion: ap.Conclusion,
+				CreatedAt:  ap.CreatedAt,
+				ResolvedAt: ap.ResolvedAt,
+			})
+		}
+		a.mu.Unlock()
+		sort.Slice(result, func(i, j int) bool {
+			return result[i].CreatedAt.After(result[j].CreatedAt)
+		})
+		writeJSON(w, http.StatusOK, result)
+
+	case http.MethodPost:
+		var req submitAppealRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+			return
+		}
+		req.Reason = strings.TrimSpace(req.Reason)
+		if req.OrderID == "" {
+			writeError(w, http.StatusBadRequest, "请指定订单")
+			return
+		}
+		if req.Reason == "" {
+			writeError(w, http.StatusBadRequest, "请填写申诉原因")
+			return
+		}
+		a.mu.Lock()
+		idx := a.findOrderIndex(req.OrderID)
+		if idx < 0 {
+			a.mu.Unlock()
+			writeError(w, http.StatusNotFound, "订单不存在")
+			return
+		}
+		order := a.data.Orders[idx]
+		for _, ap := range a.data.Appeals {
+			if ap.OrderID == req.OrderID && (ap.Status == AppealPending || ap.Status == AppealProcessing) {
+				a.mu.Unlock()
+				writeError(w, http.StatusConflict, "该订单已有进行中的申诉")
+				return
+			}
+		}
+		appeal := Appeal{
+			ID:           newID("ap"),
+			OrderID:      order.ID,
+			OrderNo:      order.OrderNo,
+			CustomerName: order.CustomerName,
+			Reason:       req.Reason,
+			Status:       AppealPending,
+			CreatedAt:    time.Now(),
+		}
+		a.data.Appeals = append(a.data.Appeals, appeal)
+		a.appendAuditLocked(order.ID, "appeal_create", "客户发起费用申诉")
+		if err := a.saveLocked(); err != nil {
+			a.mu.Unlock()
+			writeError(w, http.StatusInternalServerError, "保存申诉失败")
+			return
+		}
+		a.mu.Unlock()
+		writeJSON(w, http.StatusCreated, CustomerAppeal{
+			ID:         appeal.ID,
+			OrderID:    appeal.OrderID,
+			OrderNo:    appeal.OrderNo,
+			Reason:     appeal.Reason,
+			Status:     appeal.Status,
+			Conclusion: appeal.Conclusion,
+			CreatedAt:  appeal.CreatedAt,
+			ResolvedAt: appeal.ResolvedAt,
+		})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (a *App) handleAppeals(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	a.mu.Lock()
+	appeals := append([]Appeal(nil), a.data.Appeals...)
+	a.mu.Unlock()
+	sort.Slice(appeals, func(i, j int) bool {
+		return appeals[i].CreatedAt.After(appeals[j].CreatedAt)
+	})
+	writeJSON(w, http.StatusOK, appeals)
+}
+
+func (a *App) handleAppealAction(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/appeals/"), "/")
+	if len(parts) != 2 {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	id, action := parts[0], parts[1]
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	switch action {
+	case "process":
+		a.processAppeal(w, r, id)
+	default:
+		writeError(w, http.StatusNotFound, "not found")
+	}
+}
+
+func (a *App) processAppeal(w http.ResponseWriter, r *http.Request, appealID string) {
+	var req processAppealRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+		return
+	}
+	req.Conclusion = strings.TrimSpace(req.Conclusion)
+	if req.Conclusion == "" {
+		writeError(w, http.StatusBadRequest, "关闭申诉前必须填写处理结论")
+		return
+	}
+	if req.Status != string(AppealResolved) && req.Status != string(AppealRejected) {
+		writeError(w, http.StatusBadRequest, "处理状态必须为 resolved 或 rejected")
+		return
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	idx := -1
+	for i := range a.data.Appeals {
+		if a.data.Appeals[i].ID == appealID {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		writeError(w, http.StatusNotFound, "申诉不存在")
+		return
+	}
+	appeal := &a.data.Appeals[idx]
+	if appeal.Status != AppealPending && appeal.Status != AppealProcessing {
+		writeError(w, http.StatusConflict, "该申诉已处理完成")
+		return
+	}
+
+	now := time.Now()
+	appeal.Status = AppealStatus(req.Status)
+	appeal.Conclusion = req.Conclusion
+	appeal.InternalRemark = strings.TrimSpace(req.InternalRemark)
+	appeal.ResolvedAt = &now
+
+	a.appendAuditLocked(appeal.OrderID, "appeal_resolve", "处理申诉："+string(appeal.Status)+"，结论："+appeal.Conclusion)
+
+	if err := a.saveLocked(); err != nil {
+		writeError(w, http.StatusInternalServerError, "保存处理结果失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, appeal)
+}
+
+func (a *App) ensureAccessCodeLocked(customerName string) {
+	for _, ac := range a.data.CustomerAccessCodes {
+		if ac.CustomerName == customerName {
+			return
+		}
+	}
+	a.data.CustomerAccessCodes = append(a.data.CustomerAccessCodes, CustomerAccessCode{
+		ID:           newID("cac"),
+		CustomerName: customerName,
+		AccessCode:   generateAccessCode(),
+		CreatedAt:    time.Now(),
+	})
+}
+
+func generateAccessCode() string {
+	const charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	code := make([]byte, 8)
+	for i := range code {
+		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(charset))))
+		code[i] = charset[n.Int64()]
+	}
+	return string(code)
 }
 
 func buildOrder(req createOrderRequest) (Order, error) {

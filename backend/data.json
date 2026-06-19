@@ -1,7 +1,7 @@
 {
   "orders": [
     {
-      "id": "ord-d822a75aff25",
+      "id": "ord-8e3b08001f65",
       "orderNo": "ORD-20260619-001",
       "customerName": "星河便利店",
       "origin": "成都高新区仓",
@@ -17,10 +17,10 @@
       "urgentFee": 0,
       "totalFee": 12288,
       "status": "draft",
-      "createdAt": "2026-06-19T09:36:27.3801252+08:00"
+      "createdAt": "2026-06-19T10:56:46.7691802+08:00"
     },
     {
-      "id": "ord-d6287496e8a5",
+      "id": "ord-ddda35829a20",
       "orderNo": "ORD-20260619-002",
       "customerName": "锦城生鲜",
       "origin": "龙泉分拨中心",
@@ -36,24 +36,39 @@
       "urgentFee": 4281,
       "totalFee": 28065,
       "status": "draft",
-      "createdAt": "2026-06-19T11:06:27.3801252+08:00"
+      "createdAt": "2026-06-19T12:26:46.7691802+08:00"
     }
   ],
   "settlements": [],
   "auditLogs": [
     {
-      "id": "log-66d34e5b18f4",
-      "orderId": "ord-d822a75aff25",
+      "id": "log-cdd049a96c7f",
+      "orderId": "ord-8e3b08001f65",
       "action": "seed",
       "message": "初始化演示订单",
-      "createdAt": "2026-06-19T09:36:27.3801252+08:00"
+      "createdAt": "2026-06-19T10:56:46.7691802+08:00"
     },
     {
-      "id": "log-3933fc15cdf4",
-      "orderId": "ord-d6287496e8a5",
+      "id": "log-0c3a4c239fb1",
+      "orderId": "ord-ddda35829a20",
       "action": "seed",
       "message": "初始化演示订单",
-      "createdAt": "2026-06-19T11:06:27.3801252+08:00"
+      "createdAt": "2026-06-19T12:26:46.7691802+08:00"
     }
-  ]
+  ],
+  "customerAccessCodes": [
+    {
+      "id": "cac-f156946b5ffe",
+      "customerName": "星河便利店",
+      "accessCode": "9MJCMV9V",
+      "createdAt": "2026-06-19T13:56:46.7691802+08:00"
+    },
+    {
+      "id": "cac-00b80ba8ccde",
+      "customerName": "锦城生鲜",
+      "accessCode": "2KAKXAF4",
+      "createdAt": "2026-06-19T13:56:46.7691802+08:00"
+    }
+  ],
+  "appeals": []
 }

@@ -339,6 +339,121 @@ th {
   font-size: 13px;
 }
 
+.sidebar-footer {
+  margin-top: auto;
+}
+
+.customer-link {
+  color: #93c5fd !important;
+  text-decoration: none;
+  font-size: 13px;
+  display: block;
+  padding: 8px 0;
+}
+
+.customer-link:hover {
+  color: #bfdbfe !important;
+}
+
+.tag-appeal-pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.tag-appeal-processing {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.tag-appeal-resolved {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.tag-appeal-rejected {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.internal-remark {
+  background: #fffbeb;
+  border-left: 3px solid var(--amber);
+  padding: 6px 10px;
+  border-radius: 0 4px 4px 0;
+}
+
+.conclusion-text {
+  background: #f0fdf4;
+  border-left: 3px solid var(--green);
+  padding: 6px 10px;
+  border-radius: 0 4px 4px 0;
+}
+
+.access-code {
+  background: #f1f5f9;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 15px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.required {
+  color: var(--red);
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 24px;
+  width: 480px;
+  max-width: 90vw;
+  display: grid;
+  gap: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+}
+
+.modal-close {
+  padding: 4px 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.login-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+}
+
+.login-card {
+  width: 400px;
+  max-width: 90vw;
+}
+
+.appeal-item .item-head {
+  align-items: center;
+}
+
 @media (max-width: 980px) {
   .app {
     grid-template-columns: 1fr;
@@ -376,5 +491,10 @@ th {
   .grid2,
   .grid3 {
     grid-template-columns: 1fr;
+  }
+
+  .modal {
+    width: 95vw;
+    padding: 16px;
   }
 }

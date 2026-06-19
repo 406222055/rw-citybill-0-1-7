@@ -3,6 +3,8 @@ const api = {
   orders: "/api/orders",
   settlements: "/api/settlements",
   auditLogs: "/api/audit-logs",
+  accessCodes: "/api/access-codes",
+  appeals: "/api/appeals",
 };
 
 const stateText = {
@@ -10,6 +12,13 @@ const stateText = {
   settled: "待收款",
   paid: "已收款",
   cancelled: "已取消",
+};
+
+const appealStateText = {
+  pending: "待处理",
+  processing: "处理中",
+  resolved: "已同意",
+  rejected: "已驳回",
 };
 
 const vehicleText = {
@@ -38,16 +47,20 @@ async function request(url, options = {}) {
 }
 
 async function loadAll() {
-  const [overview, orders, settlements, logs] = await Promise.all([
+  const [overview, orders, settlements, logs, appeals, codes] = await Promise.all([
     request(api.overview),
     request(api.orders),
     request(api.settlements),
     request(api.auditLogs),
+    request(api.appeals),
+    request(api.accessCodes),
   ]);
   renderStats(overview);
-  renderOrders(orders);
-  renderSettlements(settlements);
-  renderAuditLogs(logs);
+  renderOrders(orders || []);
+  renderSettlements(settlements || []);
+  renderAuditLogs(logs || []);
+  renderAppeals(appeals || []);
+  renderAccessCodes(codes || []);
 }
 
 function renderStats(data) {
@@ -121,24 +134,78 @@ function renderSettlements(items) {
           .join("");
 }
 
-function renderAuditLogs(items) {
-  document.querySelector("#auditList").innerHTML =
+function renderAppeals(items) {
+  const pendingCount = items.filter((a) => a.status === "pending" || a.status === "processing").length;
+  document.querySelector("#appealCount").textContent = pendingCount > 0 ? `${pendingCount} 条待处理` : "无待处理";
+  document.querySelector("#appealList").innerHTML =
     items.length === 0
-      ? `<p class="message">暂无记录</p>`
+      ? `<p class="message">暂无申诉</p>`
       : items
-          .slice(0, 20)
           .map(
             (item) => `
-            <div class="item">
+            <div class="item appeal-item">
               <div class="item-head">
-                <span>${escapeHtml(item.action)}</span>
-                <span>${fmtTime(item.createdAt)}</span>
+                <span>${item.orderNo} — ${escapeHtml(item.customerName)}</span>
+                <span class="tag tag-appeal-${item.status}">${appealStateText[item.status] || item.status}</span>
               </div>
-              <p>${escapeHtml(item.message)}</p>
+              <p><strong>原因：</strong>${escapeHtml(item.reason)}</p>
+              ${item.conclusion ? `<p><strong>结论：</strong>${escapeHtml(item.conclusion)}</p>` : ""}
+              ${item.internalRemark ? `<p class="internal-remark"><strong>内部备注：</strong>${escapeHtml(item.internalRemark)}</p>` : ""}
+              <p>${fmtTime(item.createdAt)}${item.resolvedAt ? " → " + fmtTime(item.resolvedAt) : ""}</p>
+              ${(item.status === "pending" || item.status === "processing") ? `<button onclick="openAppealModal('${item.id}','${item.orderNo}', '${escapeHtml(item.customerName)}')">处理</button>` : ""}
             </div>
           `,
           )
           .join("");
+}
+
+function renderAccessCodes(codes) {
+  document.querySelector("#codeRows").innerHTML =
+    codes.length === 0
+      ? `<tr><td colspan="3" class="message">暂无客户识别码</td></tr>`
+      : codes
+          .map(
+            (c) => `
+            <tr>
+              <td>${escapeHtml(c.customerName)}</td>
+              <td><code class="access-code">${c.accessCode}</code></td>
+              <td>${fmtTime(c.createdAt)}</td>
+            </tr>
+          `,
+          )
+          .join("");
+}
+
+let currentAppealId = null;
+
+function openAppealModal(id, orderNo, customerName) {
+  currentAppealId = id;
+  document.querySelector("#appealModalInfo").textContent = `订单 ${orderNo} — ${customerName}`;
+  document.querySelector("#appealConclusion").value = "";
+  document.querySelector("#appealInternalRemark").value = "";
+  document.querySelector("#appealModal").style.display = "flex";
+}
+
+function closeAppealModal() {
+  currentAppealId = null;
+  document.querySelector("#appealModal").style.display = "none";
+}
+
+async function submitAppealProcess(status) {
+  const conclusion = document.querySelector("#appealConclusion").value.trim();
+  const internalRemark = document.querySelector("#appealInternalRemark").value.trim();
+  if (!conclusion) {
+    alert("关闭申诉前必须填写处理结论");
+    return;
+  }
+  if (!currentAppealId) return;
+  await runAction(() =>
+    request(`/api/appeals/${currentAppealId}/process`, {
+      method: "POST",
+      body: JSON.stringify({ status, conclusion, internalRemark }),
+    }),
+  );
+  closeAppealModal();
 }
 
 async function settleOrder(id) {

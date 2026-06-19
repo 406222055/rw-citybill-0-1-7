@@ -60,6 +60,36 @@ CREATE TABLE audit_logs (
 CREATE INDEX idx_audit_logs_order_id ON audit_logs(order_id);
 CREATE INDEX idx_audit_logs_created_at ON audit_logs(created_at);
 
+CREATE TABLE customer_access_codes (
+  id VARCHAR(32) PRIMARY KEY,
+  customer_name VARCHAR(100) NOT NULL UNIQUE,
+  access_code VARCHAR(12) NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_customer_access_codes_code ON customer_access_codes(access_code);
+CREATE INDEX idx_customer_access_codes_customer ON customer_access_codes(customer_name);
+
+CREATE TABLE appeals (
+  id VARCHAR(32) PRIMARY KEY,
+  order_id VARCHAR(32) NOT NULL,
+  order_no VARCHAR(32) NOT NULL,
+  customer_name VARCHAR(100) NOT NULL,
+  reason VARCHAR(1000) NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  conclusion VARCHAR(1000),
+  internal_remark VARCHAR(1000),
+  created_at TIMESTAMP NOT NULL,
+  resolved_at TIMESTAMP NULL,
+  CONSTRAINT fk_appeals_order FOREIGN KEY (order_id) REFERENCES logistics_orders(id),
+  CONSTRAINT chk_appeals_status CHECK (status IN ('pending', 'processing', 'resolved', 'rejected'))
+);
+
+CREATE INDEX idx_appeals_order_id ON appeals(order_id);
+CREATE INDEX idx_appeals_status ON appeals(status);
+CREATE INDEX idx_appeals_customer ON appeals(customer_name);
+CREATE INDEX idx_appeals_created_at ON appeals(created_at);
+
 INSERT INTO logistics_orders (
   id, order_no, customer_name, origin, destination, vehicle_type,
   distance_km, weight_kg, urgent, base_fee, distance_fee, weight_fee,

@@ -16,8 +16,13 @@
         <nav>
           <a href="#orders">订单</a>
           <a href="#settlements">结算</a>
+          <a href="#appeals">申诉</a>
+          <a href="#codes">客户码</a>
           <a href="#audit">记录</a>
         </nav>
+        <div class="sidebar-footer">
+          <a href="./customer.html" class="customer-link">客户自助入口 →</a>
+        </div>
       </aside>
 
       <main class="content">
@@ -113,15 +118,65 @@
             <div id="settlementList" class="list"></div>
           </section>
 
-          <section id="audit" class="panel">
+          <section id="appeals" class="panel">
             <div class="panel-head">
-              <h2>操作记录</h2>
-              <span>关键动作留痕</span>
+              <h2>费用申诉</h2>
+              <span id="appealCount"></span>
             </div>
-            <div id="auditList" class="list"></div>
+            <div id="appealList" class="list"></div>
           </section>
         </section>
+
+        <section id="codes" class="panel">
+          <div class="panel-head">
+            <h2>客户识别码</h2>
+            <span>发给客户用于自助登录</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>客户名称</th>
+                  <th>识别码</th>
+                  <th>生成时间</th>
+                </tr>
+              </thead>
+              <tbody id="codeRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="audit" class="panel">
+          <div class="panel-head">
+            <h2>操作记录</h2>
+            <span>关键动作留痕</span>
+          </div>
+          <div id="auditList" class="list"></div>
+        </section>
       </main>
+    </div>
+
+    <div id="appealModal" class="modal-overlay" style="display:none">
+      <div class="modal">
+        <div class="panel-head">
+          <h2>处理申诉</h2>
+          <button class="ghost modal-close" onclick="closeAppealModal()">✕</button>
+        </div>
+        <p id="appealModalInfo" class="message"></p>
+        <label>
+          处理结论 <strong class="required">*</strong>
+          <textarea id="appealConclusion" rows="3" placeholder="填写处理结论，客户可见"></textarea>
+        </label>
+        <label>
+          内部备注
+          <textarea id="appealInternalRemark" rows="2" placeholder="仅内部可见，不对客户展示"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button class="secondary" onclick="submitAppealProcess('resolved')">同意申诉</button>
+          <button class="warn" onclick="submitAppealProcess('rejected')">驳回申诉</button>
+          <button class="ghost" onclick="closeAppealModal()">取消</button>
+        </div>
+      </div>
     </div>
 
     <script src="./app.js"></script>
